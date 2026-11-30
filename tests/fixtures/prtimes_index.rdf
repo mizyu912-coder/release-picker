@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xml:language="ja" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:foaf="http://xmlns.com/foaf/0.1/">
+<channel rdf:about="https://prtimes.jp/index.rdf">
+<title>PR TIMES</title>
+<link>https://prtimes.jp</link>
+<dc:date>2026-11-30T05:45:15+09:00</dc:date>
+<description>PR TIMES - RSS Release Feed.</description>
+</channel>
+<item rdf:about="https://prtimes.jp/main/html/rd/p/000000392.000139789.html">
+<title>初出店【長崎浜屋百貨店（長崎県長崎市）】PARCELLE JEWELRY、POP UP SHOPを開催</title>
+<link>https://prtimes.jp/main/html/rd/p/000000392.000139789.html</link>
+<description>[株式会社 PARCELLE] 本文</description>
+<dc:corp>株式会社 PARCELLE</dc:corp>
+<business_form>企業・官公庁・団体</business_form>
+<dc:date>2026-11-30T05:40:02+09:00</dc:date>
+<date>2026-11-30</date>
+</item>
+<item rdf:about="https://prtimes.jp/main/html/rd/p/000000803.000015099.html">
+<title>LIXIL、新製品を発表</title>
+<link>https://prtimes.jp/main/html/rd/p/000000803.000015099.html</link>
+<description>[株式会社LIXIL] 本文</description>
+<dc:corp>株式会社LIXIL</dc:corp>
+<dc:date>2026-11-30T05:30:00+09:00</dc:date>
+</item>
+</rdf:RDF>

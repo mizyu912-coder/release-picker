@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xml:language="ja" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<channel rdf:about="https://prtimes.jp/companyrdf.php?company_id=15099">
+<title>株式会社LIXIL【プレスリリース】 by PR TIMES</title>
+<link>https://prtimes.jp</link>
+</channel>
+<item rdf:about="https://prtimes.jp/main/html/rd/p/000000803.000015099.html">
+<title>LIXIL、新製品を発表</title>
+<link>https://prtimes.jp/main/html/rd/p/000000803.000015099.html</link>
+<dc:corp>株式会社LIXIL</dc:corp>
+<dc:date>2026-11-30T05:30:00+09:00</dc:date>
+</item>
+<item rdf:about="https://prtimes.jp/main/html/rd/p/000000802.000015099.html">
+<title>日本の温水洗浄便座が「IEEE Milestone」に認定</title>
+<link>https://prtimes.jp/main/html/rd/p/000000802.000015099.html</link>
+<dc:corp>株式会社LIXIL</dc:corp>
+<dc:date>2026-10-05T13:00:02+09:00</dc:date>
+</item>
+</rdf:RDF>
