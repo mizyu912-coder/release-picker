@@ -1,0 +1,36 @@
+# Slack の /release コマンドを受ける Edge Function を Supabase にデプロイする。
+# 必要な Secrets: SUPABASE_ACCESS_TOKEN (https://supabase.com/dashboard/account/tokens で発行)
+name: deploy-function
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/**", "supabase/config.toml"]
+  workflow_dispatch: {}
+
+env:
+  SUPABASE_PROJECT_REF: xrbbcnubaciqmunnmnjk
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::notice::SUPABASE_ACCESS_TOKEN が未登録のためデプロイをスキップしました"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.config.outputs.ready == 'true'
+        with:
+          version: latest
+      - run: supabase functions deploy slack-command --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+        if: steps.config.outputs.ready == 'true'

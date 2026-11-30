@@ -1,5 +1,5 @@
 # Slack アプリの設定。https://api.slack.com/apps → Create New App → From a manifest に貼り付ける。
-# <PROJECT_REF> は Supabase のプロジェクトID(URL の xxxx.supabase.co の xxxx)に置き換える。
+# request URL は Supabase プロジェクト xrbbcnubaciqmunnmnjk の Edge Function を指す。
 display_information:
   name: リリースピッカー
   description: 登録した企業のプレスリリースをDMでお知らせします
@@ -14,7 +14,7 @@ features:
     always_online: true
   slash_commands:
     - command: /release
-      url: https://<PROJECT_REF>.supabase.co/functions/v1/slack-command
+      url: https://xrbbcnubaciqmunnmnjk.supabase.co/functions/v1/slack-command
       description: 通知する企業の登録・解除・一覧
       usage_hint: add 企業名 | remove 企業名 | list
       should_escape: false
