@@ -1,0 +1,6 @@
+# Supabase CLI の設定(Edge Function のデプロイに使う)
+project_id = "release-picker"
+
+[functions.slack-command]
+# Slack からのリクエストは Supabase の JWT を持たないので検証を切る(代わりに Slack の署名を検証している)
+verify_jwt = false

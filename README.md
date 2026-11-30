@@ -40,18 +40,14 @@ PR TIMES RSS ──毎時──▶ GitHub Actions (picker/collect.py) ◀──�
 1. https://supabase.com で無料プロジェクトを作る(リージョンは Tokyo)
 2. SQL Editor に `supabase/migrations/0001_init.sql` を貼って実行
 3. Project Settings → Database → Connection string で **Session pooler** の URI を控える(GitHub Actions は IPv6 の直接接続に繋がらないため)。これが `DATABASE_URL`
-4. Edge Function をデプロイ(Supabase CLI):
-   ```
-   supabase login
-   supabase link --project-ref <PROJECT_REF>
-   supabase secrets set SLACK_SIGNING_SECRET=<Slackアプリの Signing Secret>
-   supabase functions deploy slack-command --no-verify-jwt
-   ```
+4. Edge Functions → Secrets に `SLACK_SIGNING_SECRET`(手順2-4 で控える Signing Secret)を登録
+5. https://supabase.com/dashboard/account/tokens でアクセストークンを発行し、GitHub Secrets の `SUPABASE_ACCESS_TOKEN` に登録。
+   以後 `deploy-function` ワークフローが Edge Function をデプロイする(main への push 時、または手動実行)
 
 ### 2. Slack アプリ
 
 1. https://api.slack.com/apps → Create New App → From a manifest
-2. `slack/manifest.yaml` の `<PROJECT_REF>` を置き換えて貼り付け
+2. `slack/manifest.yaml` の内容を貼り付け
 3. Install to Workspace(ワークスペースでアプリ承認が必要な場合は管理者の承認待ちになる)
 4. 控えるもの: OAuth & Permissions の **Bot User OAuth Token**(`xoxb-...`)、Basic Information の **Signing Secret**
 
@@ -61,7 +57,8 @@ PR TIMES RSS ──毎時──▶ GitHub Actions (picker/collect.py) ◀──�
 2. Settings → Secrets and variables → Actions に登録:
    - `DATABASE_URL`: 手順1-3 の接続文字列
    - `SLACK_BOT_TOKEN`: 手順2-4 の `xoxb-...`
-3. Actions タブで `collect` を一度手動実行して動作確認
+   - `SUPABASE_ACCESS_TOKEN`: 手順1-5 のトークン
+3. Actions タブで `deploy-function` と `collect` を一度ずつ手動実行して動作確認
 
 秘密情報はすべて GitHub Secrets と Supabase Secrets に置き、コードには含めません。
 
