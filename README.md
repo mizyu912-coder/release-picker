@@ -38,7 +38,7 @@ PR TIMES RSS ──毎時──▶ GitHub Actions (picker/collect.py) ◀──�
 ### 1. Supabase
 
 1. https://supabase.com で無料プロジェクトを作る(リージョンは Tokyo)
-2. SQL Editor に `supabase/migrations/0001_init.sql` を貼って実行
+2. SQL Editor に `supabase/migrations/` の SQL を番号順に貼って実行(`0001_init.sql`、`0002_grant_service_role.sql`)
 3. Project Settings → Database → Connection string で **Session pooler** の URI を控える(GitHub Actions は IPv6 の直接接続に繋がらないため)。これが `DATABASE_URL`
 4. Edge Functions → Secrets に `SLACK_SIGNING_SECRET`(手順2-4 で控える Signing Secret)を登録
 5. https://supabase.com/dashboard/account/tokens でアクセストークンを発行し、GitHub Secrets の `SUPABASE_ACCESS_TOKEN` に登録。

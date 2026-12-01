@@ -140,7 +140,10 @@ Deno.serve(async (req) => {
   if (!userId) return reply("ユーザーを特定できませんでした。");
 
   try {
-    await db.from("slack_users").upsert({ id: userId }, { onConflict: "id", ignoreDuplicates: true });
+    const { error: userError } = await db
+      .from("slack_users")
+      .upsert({ id: userId }, { onConflict: "id", ignoreDuplicates: true });
+    if (userError) throw userError;
     const cmd = parseCommand(form.get("text") ?? "");
     switch (cmd.action) {
       case "add":
@@ -154,6 +157,8 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     console.error(e);
-    return reply("エラーが起きました。少し待ってからもう一度試してください。");
+    // 本人にだけ見える返信なので、原因の調査用にエラー内容を添える
+    const detail = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
+    return reply(`エラーが起きました。少し待ってからもう一度試してください。\n(詳細: ${detail.slice(0, 200)})`);
   }
 });
