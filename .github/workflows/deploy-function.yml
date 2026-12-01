@@ -28,9 +28,10 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.config.outputs.ready == 'true'
-      - uses: supabase/setup-cli@v1
+      # setup-cli の "latest" 解決は GitHub API の回数制限で失敗することがあるため、npm 経由で CLI を使う
+      - uses: actions/setup-node@v4
         if: steps.config.outputs.ready == 'true'
         with:
-          version: latest
-      - run: supabase functions deploy slack-command --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
+          node-version: "22"
+      - run: npx --yes supabase@latest functions deploy slack-command --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
         if: steps.config.outputs.ready == 'true'
