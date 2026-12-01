@@ -189,7 +189,7 @@ def describe_dsn(dsn: str) -> str:
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    dsn = os.environ.get("DATABASE_URL")
+    dsn = (os.environ.get("DATABASE_URL") or "").strip()  # 貼り付け時の末尾改行を除く
     if not dsn:
         log.error("DATABASE_URL is not set")
         return 2
