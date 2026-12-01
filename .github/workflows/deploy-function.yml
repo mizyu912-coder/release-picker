@@ -32,5 +32,5 @@ jobs:
         if: steps.config.outputs.ready == 'true'
         with:
           version: latest
-      - run: supabase functions deploy slack-command --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+      - run: supabase functions deploy slack-command --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
         if: steps.config.outputs.ready == 'true'
