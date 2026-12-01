@@ -169,15 +169,38 @@ def run(conn, fetch: Fetch, sender: Sender, pause: float = FETCH_INTERVAL) -> di
     return {"added": added, "sent": sent, "removed": removed}
 
 
+def describe_dsn(dsn: str) -> str:
+    """接続失敗時の調査用に、秘密を伏せた接続文字列の概要を返す。"""
+    try:
+        info = psycopg.conninfo.conninfo_to_dict(dsn)
+    except Exception as e:  # 形式自体が壊れている
+        return f"unparsable DATABASE_URL ({type(e).__name__})"
+    pw = info.get("password") or ""
+    flags = [name for name, bad in (
+        ("brackets", "[" in pw or "]" in pw),
+        ("spaces", pw != pw.strip() or " " in pw),
+        ("percent-encoded", "%" in pw),
+    ) if bad]
+    return (
+        f"user={info.get('user')!r} host={info.get('host')!r} port={info.get('port')!r} "
+        f"dbname={info.get('dbname')!r} password_length={len(pw)} suspicious={flags or 'none'}"
+    )
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    dsn = os.environ.get("DATABASE_URL")
+    dsn = (os.environ.get("DATABASE_URL") or "").strip()  # 貼り付け時の末尾改行を除く
     if not dsn:
         log.error("DATABASE_URL is not set")
         return 2
     token = os.environ.get("SLACK_BOT_TOKEN")
     sender: Sender = SlackClient(token) if token else PrintClient()
-    with psycopg.connect(dsn) as conn:
+    try:
+        conn = psycopg.connect(dsn)
+    except psycopg.OperationalError:
+        log.error("DB connection failed: %s", describe_dsn(dsn))
+        raise
+    with conn:
         result = run(conn, http_fetch, sender)
     log.info("done: %s", result)
     return 0

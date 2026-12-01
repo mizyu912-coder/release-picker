@@ -45,3 +45,11 @@ def test_rss2_and_atom():
     <link href="https://y/1"/><updated>2026-11-30T01:00:00Z</updated></entry></feed>"""
     f = parse_feed(atom)
     assert f.items[0].url == "https://y/1"
+
+
+def test_describe_dsn_hides_password():
+    from picker.collect import describe_dsn
+
+    d = describe_dsn("postgresql://postgres.abc:[secret]@pooler.example.com:5432/postgres")
+    assert "secret" not in d
+    assert "user='postgres.abc'" in d and "password_length=8" in d and "brackets" in d
