@@ -11,6 +11,10 @@ test("parseCommand", () => {
   assert.deepEqual(parseCommand("登録　株式会社 LIXIL"), { action: "add", arg: "株式会社 LIXIL" });
   assert.deepEqual(parseCommand("remove id:3"), { action: "remove", arg: "id:3" });
   assert.deepEqual(parseCommand("list"), { action: "list" });
+  assert.deepEqual(parseCommand("new 株式会社テスト"), { action: "new", arg: "株式会社テスト" });
+  assert.deepEqual(parseCommand("alias id:12 Salesforce Japan"), { action: "alias", id: 12, alias: "Salesforce Japan" });
+  assert.deepEqual(parseCommand("別名 ID：3 ABC"), { action: "alias", id: 3, alias: "ABC" });
+  assert.deepEqual(parseCommand("alias Salesforce"), { action: "help" });
   assert.deepEqual(parseCommand(""), { action: "help" });
   assert.deepEqual(parseCommand("add"), { action: "help" });
 });

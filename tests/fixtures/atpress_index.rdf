@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rdf:RDF
+    xmlns="http://purl.org/rss/1.0/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+    xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:atom="http://www.w3.org/2005/Atom"
+>
+    <atom:link href="https://www.atpress.ne.jp/rss/index.rdf" rel="self" type="application/rss+xml" />
+    <channel rdf:about="https://www.atpress.ne.jp">
+        <title>＠Press 最新のプレスリリース一覧</title>
+        <link>https://www.atpress.ne.jp</link>
+        <dc:date>2026-12-02T17:30:00+0900</dc:date>
+    </channel>
+<item rdf:about="https://www.atpress.ne.jp/news/655350">
+		<dc:date>2026-12-02T17:30:00+0900</dc:date>
+		<title>【2026年12月版】ふるさと納税でもらえる『ハンバーグ』の還元率ランキングを発表</title>
+		<link>https://www.atpress.ne.jp/news/655350</link>
+		<description><![CDATA[<p>本文</p>]]></description>
+	    		<dc:corp>とくさと-ふるさと納税還元率ランキング-</dc:corp>
+				<edit_type>1</edit_type>
+	</item>
+<item rdf:about="https://www.atpress.ne.jp/news/655400">
+		<dc:date>2026-12-02T16:00:00+0900</dc:date>
+		<title>LIXIL、新製品を発表</title>
+		<link>https://www.atpress.ne.jp/news/655400</link>
+		<description><![CDATA[<p>本文</p>]]></description>
+	    		<dc:corp>㈱ＬＩＸＩＬ</dc:corp>
+				<edit_type>1</edit_type>
+	</item>
+<item rdf:about="https://www.atpress.ne.jp/news/655401">
+		<dc:date>2026-12-02T15:00:00+0900</dc:date>
+		<title>Salesforce Japan、新サービスを提供開始</title>
+		<link>https://www.atpress.ne.jp/news/655401</link>
+		<description><![CDATA[<p>本文</p>]]></description>
+	    		<dc:corp>Salesforce Japan Co., Ltd.</dc:corp>
+				<edit_type>1</edit_type>
+	</item>
+</rdf:RDF>

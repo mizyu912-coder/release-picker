@@ -16,7 +16,7 @@ from typing import Callable, Protocol
 import psycopg
 import requests
 
-from . import prtimes
+from . import atpress, prtimes
 from .slack import PrintClient, SlackClient, format_message
 
 log = logging.getLogger("picker")
@@ -120,25 +120,93 @@ def collect_prtimes(conn, fetch: Fetch, pause: float = FETCH_INTERVAL) -> int:
     return added
 
 
+def find_company_by_name(cur, name: str, subscribed_only: bool) -> int | None:
+    """企業名(表記ゆれ・別名を吸収した照合キー)で企業を探す。"""
+    cur.execute(
+        f"""
+        with k as (select public.name_key(%s) as key)
+        select c.id
+        from companies c, k
+        where k.key <> ''
+          and (c.name_key = k.key
+               or exists (select 1 from company_aliases a where a.company_id = c.id and a.alias_key = k.key))
+          {"and exists (select 1 from subscriptions s where s.company_id = c.id)" if subscribed_only else ""}
+        order by c.id
+        limit 1
+        """,
+        (name,),
+    )
+    row = cur.fetchone()
+    return row[0] if row else None
+
+
+def collect_atpress(conn, fetch: Fetch) -> int:
+    """@Press の全体RSSを1回だけ読み、登録企業(企業名で照合)の記事を保存する。
+    登録されていない企業も、候補検索に使えるよう企業一覧に加える。"""
+    try:
+        items = atpress.parse(fetch(atpress.INDEX_URL))
+    except Exception:
+        log.exception("@Press feed failed")
+        return 0
+    added = 0
+    now = datetime.now(timezone.utc)
+    with conn.cursor() as cur:
+        for it in items:
+            cid = find_company_by_name(cur, it.corp, subscribed_only=True)
+            if cid is None:
+                if find_company_by_name(cur, it.corp, subscribed_only=False) is None:
+                    cur.execute("insert into companies (name) values (%s)", (it.corp,))
+                continue
+            cur.execute(
+                """
+                insert into articles (company_id, source, title, url, published_at)
+                values (%s, %s, %s, %s, %s)
+                on conflict (url) do nothing
+                """,
+                (cid, atpress.SOURCE, it.title, it.url, it.published_at or now),
+            )
+            added += cur.rowcount
+    conn.commit()
+    return added
+
+
 def deliver(conn, sender: Sender) -> int:
     """まだ送っていない新着を登録者に送る。送れたものだけ送信済みにする。"""
     with conn.cursor() as cur:
         cur.execute(
             f"""
-            select s.user_id, a.id, c.name, a.title, a.url, a.source, a.published_at
+            select distinct on (s.user_id, a.id)
+                   s.user_id, a.id, c.name, a.title, a.url, a.source, a.published_at
             from articles a
-            join subscriptions s on s.company_id = a.company_id
+            join companies ac on ac.id = a.company_id
+            -- 同じ照合キー・別名を持つ企業の登録者にも届ける(情報源ごとに企業の行が分かれることがあるため)
             join companies c on c.id = a.company_id
+                 or (ac.name_key <> '' and (c.name_key = ac.name_key
+                     or exists (select 1 from company_aliases al where al.company_id = c.id and al.alias_key = ac.name_key)))
+            join subscriptions s on s.company_id = c.id
             left join deliveries d on d.user_id = s.user_id and d.article_id = a.id
             where d.article_id is null
               and a.published_at >= s.created_at
               and a.fetched_at > now() - interval '{DELIVERY_WINDOW}'
-            order by a.published_at, a.id
+              -- 別の情報源で同じタイトルを既に送っていれば送らない
+              and not exists (
+                select 1 from deliveries d2 join articles a2 on a2.id = d2.article_id
+                where d2.user_id = s.user_id and a2.id <> a.id
+                  and a2.title = a.title and a2.published_at > a.published_at - interval '2 days')
+            order by s.user_id, a.id
             """
         )
-        rows = cur.fetchall()
+        rows = sorted(cur.fetchall(), key=lambda r: (r[6], r[1]))  # 公開順に送る
         sent = 0
+        seen: set[tuple[str, str]] = set()  # 同じ回に同じタイトルが複数の情報源から来た場合は1通だけ
         for user_id, article_id, company, title, url, source, published_at in rows:
+            if (user_id, title) in seen:
+                cur.execute(
+                    "insert into deliveries (user_id, article_id) values (%s, %s) on conflict do nothing",
+                    (user_id, article_id),
+                )
+                conn.commit()
+                continue
             text, blocks = format_message(company, title, url, source, published_at)
             try:
                 sender.send_dm(user_id, text, blocks)
@@ -150,6 +218,7 @@ def deliver(conn, sender: Sender) -> int:
                 (user_id, article_id),
             )
             conn.commit()
+            seen.add((user_id, title))  # 送れたときだけ。失敗した分は次回まとめて再送される
             sent += 1
     return sent
 
@@ -164,6 +233,7 @@ def cleanup(conn) -> int:
 
 def run(conn, fetch: Fetch, sender: Sender, pause: float = FETCH_INTERVAL) -> dict:
     added = collect_prtimes(conn, fetch, pause)
+    added += collect_atpress(conn, fetch)
     sent = deliver(conn, sender)
     removed = cleanup(conn)
     return {"added": added, "sent": sent, "removed": removed}

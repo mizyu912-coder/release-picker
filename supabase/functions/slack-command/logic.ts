@@ -3,6 +3,8 @@
 export type Command =
   | { action: "add"; arg: string }
   | { action: "remove"; arg: string }
+  | { action: "new"; arg: string }
+  | { action: "alias"; id: number; alias: string }
   | { action: "list" }
   | { action: "help" };
 
@@ -13,6 +15,11 @@ export function parseCommand(text: string): Command {
   const verb = (head ?? "").toLowerCase();
   if (["add", "登録", "追加"].includes(verb) && arg) return { action: "add", arg };
   if (["remove", "rm", "delete", "解除", "削除"].includes(verb) && arg) return { action: "remove", arg };
+  if (["new", "新規"].includes(verb) && arg) return { action: "new", arg };
+  if (["alias", "別名"].includes(verb)) {
+    const m = arg.match(/^id[:：]\s*(\d+)\s+(.+)$/i);
+    if (m) return { action: "alias", id: Number(m[1]), alias: m[2].trim() };
+  }
   if (["list", "ls", "一覧"].includes(verb)) return { action: "list" };
   return { action: "help" };
 }
@@ -58,6 +65,8 @@ export const HELP_TEXT = [
   "`/release add 企業名` 企業を登録(候補が複数あれば番号つきで表示)",
   "`/release add id:12` 候補の番号で登録",
   "`/release add https://prtimes.jp/main/html/searchrlp/company_id/...` PR TIMES の企業ページURLで登録",
+  "`/release new 企業名` 一覧に無い企業を企業名だけで登録(@Press などは企業名で照合)",
+  "`/release alias id:12 英語名など` 別名を追加(外資の英語表記・旧社名・ブランド名など)",
   "`/release remove 企業名` または `/release remove id:12` 登録を解除",
   "`/release list` 登録中の企業を表示",
 ].join("\n");
