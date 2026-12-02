@@ -8,7 +8,8 @@ jobs:
     steps:
       - run: |
           set +e
-          C="curl -sSL --http1.1 --compressed -A Mozilla/5.0(X11;Linux)"
+          C="curl -sSL -m 25 --http1.1 --compressed -A Mozilla/5.0"
           echo "=== bw ja page"; $C https://www.businesswire.com/newsroom/language/ja -o b.html; wc -c b.html; grep -oiE '[^"<> ]*(rss|atom|feed)[^"<> ]{0,150}' b.html | sort -u | head -40
           echo "=== bw feed options"; $C https://www.businesswire.com/help/feed-options -o c.html; wc -c c.html; grep -oiE '[^"<> ]*(rss|feed\.)[^"<> ]{0,150}' c.html | sort -u | head -40
           echo "=== bw portal"; $C "https://www.businesswire.com/portal/site/home/news/rss/" -o d.html; wc -c d.html; grep -oiE 'feed\.businesswire\.com[^"<> ]*' d.html | sort -u | head -60
+          for q in "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFpRWQ==" "https://www.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFpRWQ=="; do echo "=== $q"; $C -o f.xml -w "%{http_code} %{content_type}\n" "$q"; head -c 800 f.xml; echo; done
