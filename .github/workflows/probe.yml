@@ -7,16 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          UA="release-picker/0.1 (internal notification tool)"
-          echo "=== atpress"; curl -sSL -A "$UA" https://www.atpress.ne.jp/rss/index.rdf -o a.xml; wc -c a.xml; head -c 2500 a.xml; echo; grep -o '<[a-zA-Z:]*' a.xml | sort | uniq -c
-          echo "=== atpress item sample"; python3 - <<'PY'
-          import re
-          s=open('a.xml',encoding='utf-8',errors='replace').read()
-          items=re.findall(r'<item\b.*?</item>',s,re.S)
-          print('items',len(items))
-          for it in items[:2]:
-              print(re.sub(r'<description>.*?</description>','<description>...</description>',it,flags=re.S))
-          PY
-          echo "=== bw ja page feed links"; curl -sSL -A "Mozilla/5.0" https://www.businesswire.com/newsroom/language/ja -o b.html; wc -c b.html; grep -oiE '(rss|atom|feed)[^"]{0,150}' b.html | sort -u | head -30
-          echo "=== bw feed options"; curl -sSL -A "Mozilla/5.0" https://www.businesswire.com/help/feed-options -o c.html; grep -oiE 'https?://[^"]*(rss|feed)[^"]*' c.html | sort -u | head -30
-          for u in "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFpRWQ==" "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeGVtRWA=="; do echo "=== $u"; curl -sSL -A "$UA" "$u" | head -c 1500; echo; done
+          set +e
+          C="curl -sSL --http1.1 --compressed -A Mozilla/5.0(X11;Linux)"
+          echo "=== bw ja page"; $C https://www.businesswire.com/newsroom/language/ja -o b.html; wc -c b.html; grep -oiE '[^"<> ]*(rss|atom|feed)[^"<> ]{0,150}' b.html | sort -u | head -40
+          echo "=== bw feed options"; $C https://www.businesswire.com/help/feed-options -o c.html; wc -c c.html; grep -oiE '[^"<> ]*(rss|feed\.)[^"<> ]{0,150}' c.html | sort -u | head -40
+          echo "=== bw portal"; $C "https://www.businesswire.com/portal/site/home/news/rss/" -o d.html; wc -c d.html; grep -oiE 'feed\.businesswire\.com[^"<> ]*' d.html | sort -u | head -60
