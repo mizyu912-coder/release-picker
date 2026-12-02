@@ -53,3 +53,13 @@ def test_describe_dsn_hides_password():
     d = describe_dsn("postgresql://postgres.abc:[secret]@pooler.example.com:5432/postgres")
     assert "secret" not in d
     assert "user='postgres.abc'" in d and "password_length=8" in d and "brackets" in d
+
+
+def test_parse_atpress():
+    from picker import atpress
+
+    items = atpress.parse((FIX / "atpress_index.rdf").read_bytes())
+    assert len(items) == 3
+    assert items[1].corp == "㈱ＬＩＸＩＬ"
+    assert items[1].url == "https://www.atpress.ne.jp/news/655400"
+    assert items[1].published_at.isoformat() == "2026-12-02T16:00:00+09:00"

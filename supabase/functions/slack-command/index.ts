@@ -80,21 +80,55 @@ async function add(userId: string, arg: string): Promise<string> {
   if (!q) return HELP_TEXT;
   const { data, error } = await db.from("companies").select("id,name").ilike("name", `%${q}%`).order("name").limit(10);
   if (error) throw error;
-  const hits = (data ?? []) as Company[];
+  // 別名(英語名など)でも探す
+  const { data: aliasRows, error: aliasError } = await db
+    .from("company_aliases")
+    .select("companies(id,name)")
+    .ilike("alias", `%${q}%`)
+    .limit(10);
+  if (aliasError) throw aliasError;
+  const byId = new Map<number, Company>();
+  for (const c of (data ?? []) as Company[]) byId.set(c.id, c);
+  // deno-lint-ignore no-explicit-any
+  for (const r of (aliasRows ?? []) as any[]) if (r.companies) byId.set(r.companies.id, r.companies as Company);
+  const hits = [...byId.values()].slice(0, 10);
   const exact = hits.filter((c) => normalizeQuery(c.name) === q);
   if (exact.length === 1) return subscribe(userId, exact[0]);
   if (hits.length === 1) return subscribe(userId, hits[0]);
   if (hits.length === 0) {
     return [
-      `「${arg}」に当たる企業はまだ一覧にありません。`,
-      "PR TIMES でその企業のページを開き、URLを貼って登録してください。",
-      "例: `/release add https://prtimes.jp/main/html/searchrlp/company_id/15099`",
+      `「${arg}」に当たる企業はまだ一覧にありません。次のどちらかで登録できます。`,
+      "• PR TIMES に企業ページがあれば、そのURLで登録(確実): `/release add https://prtimes.jp/main/html/searchrlp/company_id/15099`",
+      `• 企業名だけで登録(@Press などは企業名で照合): \`/release new ${arg}\``,
     ].join("\n");
   }
   return [
     `「${arg}」の候補が ${hits.length} 件あります。番号で登録してください。`,
     ...hits.map((c) => `• \`/release add id:${c.id}\` ${c.name}`),
   ].join("\n");
+}
+
+async function createByName(userId: string, name: string): Promise<string> {
+  const clean = name.trim();
+  if (!clean) return HELP_TEXT;
+  const { data: existing } = await db.from("companies").select("id,name").eq("name", clean).limit(1);
+  let company = ((existing ?? []) as Company[])[0];
+  if (!company) {
+    const { data, error } = await db.from("companies").insert({ name: clean }).select("id,name").single();
+    if (error) throw error;
+    company = data as Company;
+  }
+  return subscribe(userId, company);
+}
+
+async function addAlias(id: number, alias: string): Promise<string> {
+  const { data: company } = await db.from("companies").select("id,name").eq("id", id).maybeSingle();
+  if (!company) return `id:${id} の企業は見つかりませんでした。\`/release list\` で番号を確認してください。`;
+  const { error } = await db
+    .from("company_aliases")
+    .upsert({ company_id: id, alias }, { onConflict: "company_id,alias_key", ignoreDuplicates: true });
+  if (error) throw error;
+  return `🏷️ *${(company as Company).name}* に別名「${alias}」を追加しました。この表記のリリースも届くようになります。`;
 }
 
 async function mySubscriptions(userId: string): Promise<Company[]> {
@@ -150,6 +184,10 @@ Deno.serve(async (req) => {
         return reply(await add(userId, cmd.arg));
       case "remove":
         return reply(await remove(userId, cmd.arg));
+      case "new":
+        return reply(await createByName(userId, cmd.arg));
+      case "alias":
+        return reply(await addAlias(cmd.id, cmd.alias));
       case "list":
         return reply(await list(userId));
       default:

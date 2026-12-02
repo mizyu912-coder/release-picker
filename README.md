@@ -4,7 +4,8 @@
 サーバーは持たず、GitHub Actions(毎時の収集)・Supabase(保存と登録受付)・Slack(通知と登録コマンド)の無料枠で動きます。
 
 - フェーズ1: PR TIMES の企業別RSS
-- 以降: @Press、Business Wire、企業公式サイト監視(設計ドキュメント参照)
+- フェーズ2: @Press の全体RSS(企業名で照合)
+- 以降: 企業公式サイト監視(設計ドキュメント参照)。Business Wire は GitHub Actions からサイトに接続できず、公開RSSも停止されているため見送り
 
 ## 使い方(利用者向け)
 
@@ -15,10 +16,13 @@ Slack で次のコマンドを打ちます。返信は本人にだけ見えま�
 | `/release add 企業名` | 企業を登録。候補が複数あれば番号つきで表示 |
 | `/release add id:12` | 候補の番号で登録 |
 | `/release add <PR TIMESの企業ページURL>` | 一覧に無い企業を URL で登録 |
+| `/release new 企業名` | 一覧に無い企業を企業名だけで登録(@Press などは企業名で照合) |
+| `/release alias id:12 英語名など` | 別名を追加。外資の英語表記・旧社名・ブランド名など |
 | `/release remove 企業名` | 登録を解除 |
 | `/release list` | 登録中の企業を表示 |
 
 登録した時刻より後に出たリリースだけが、毎時の取得のあとに DM で届きます。
+企業名は「株式会社」の有無・全角半角・中黒などの違いを吸収して照合します。同じリリースが複数の情報源に出た場合は1通だけ届きます。
 
 ## しくみ
 
@@ -38,7 +42,7 @@ PR TIMES RSS ──毎時──▶ GitHub Actions (picker/collect.py) ◀──�
 ### 1. Supabase
 
 1. https://supabase.com で無料プロジェクトを作る(リージョンは Tokyo)
-2. SQL Editor に `supabase/migrations/` の SQL を番号順に貼って実行(`0001_init.sql`、`0002_grant_service_role.sql`)
+2. SQL Editor に `supabase/migrations/` の SQL を番号順に貼って実行(`0001_init.sql`、`0002_grant_service_role.sql`、`0003_name_matching.sql`)
 3. Project Settings → Database → Connection string で **Session pooler** の URI を控える(GitHub Actions は IPv6 の直接接続に繋がらないため)。これが `DATABASE_URL`
 4. Edge Functions → Secrets に `SLACK_SIGNING_SECRET`(手順2-4 で控える Signing Secret)を登録
 5. https://supabase.com/dashboard/account/tokens でアクセストークンを発行し、GitHub Secrets の `SUPABASE_ACCESS_TOKEN` に登録。
