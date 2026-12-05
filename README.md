@@ -66,6 +66,21 @@ PR TIMES RSS ──毎時──▶ GitHub Actions (picker/collect.py) ◀──�
 
 秘密情報はすべて GitHub Secrets と Supabase Secrets に置き、コードには含めません。
 
+### 4. 毎時の起動(Supabase から)
+
+GitHub Actions の定期実行(schedule)は混雑時に間引かれ、1日に数回しか動かないことがあります。そこで Supabase の pg_cron から毎時 `collect` を起動します。
+
+1. GitHub → 右上アイコン → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
+   - Repository access: Only select repositories → `release-picker`
+   - Permissions → Repository permissions → **Actions: Read and write**(ほかは不要)
+   - 有効期限は最長(1年)。期限が切れると毎時の起動が止まるので、更新日を控えておく
+2. Supabase の SQL Editor で、トークンを Vault に登録(トークンは自分で貼り付け、チャット等には送らない):
+   `select vault.create_secret('ここにトークン', 'github_dispatch_token');`
+3. 同じく SQL Editor で `supabase/manual/hourly_trigger.sql` を実行
+4. 1時間ほど後に Actions タブで `collect` が `workflow_dispatch` で動いていれば完了
+
+GitHub 側の schedule も3時間ごとの予備として残しています。重なっても二重送信はしません。
+
 ## 開発
 
 ```
