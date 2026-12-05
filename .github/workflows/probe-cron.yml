@@ -1,0 +1,29 @@
+name: probe-cron
+on:
+  push:
+    branches: [probe-cron]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q "psycopg[binary]"
+      - env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python - <<'PY'
+          import os, psycopg
+          c = psycopg.connect(os.environ["DATABASE_URL"].strip())
+          q = [
+            "select jobid, jobname, schedule, active from cron.job",
+            "select jobid, status, start_time, left(return_message,200) from cron.job_run_details order by start_time desc limit 5",
+            "select id, status_code, left(content::text,300), error_msg, created from net._http_response order by created desc limit 5",
+            "select name, created_at, length(decrypted_secret) from vault.decrypted_secrets where name='github_dispatch_token'",
+            "select now()",
+          ]
+          for s in q:
+              print("==", s)
+              try:
+                  for r in c.execute(s).fetchall(): print(r)
+              except Exception as e:
+                  print("ERR", e); c.rollback()
+          PY
