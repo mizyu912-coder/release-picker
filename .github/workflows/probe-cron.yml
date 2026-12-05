@@ -14,11 +14,8 @@ jobs:
           import os, psycopg
           c = psycopg.connect(os.environ["DATABASE_URL"].strip())
           q = [
-            "select jobid, jobname, schedule, active from cron.job",
-            "select jobid, status, start_time, left(return_message,200) from cron.job_run_details order by start_time desc limit 5",
-            "select id, status_code, left(content::text,300), error_msg, created from net._http_response order by created desc limit 5",
-            "select name, created_at, length(decrypted_secret) from vault.decrypted_secrets where name='github_dispatch_token'",
-            "select now()",
+            "select left(decrypted_secret,11), length(decrypted_secret), length(btrim(decrypted_secret, E' \\t\\r\\n')), decrypted_secret ~ '[^A-Za-z0-9_]', regexp_replace(decrypted_secret, '[A-Za-z0-9_]', '', 'g') from vault.decrypted_secrets where name='github_dispatch_token'",
+            "select count(*) from vault.secrets",
           ]
           for s in q:
               print("==", s)
