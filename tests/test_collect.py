@@ -42,7 +42,7 @@ def conn():
     with psycopg.connect(DSN) as c:
         with c.cursor() as cur:
             cur.execute(
-                "drop table if exists company_aliases, deliveries, articles, subscriptions, slack_users, companies cascade"
+                "drop table if exists site_links, company_sites, company_aliases, deliveries, articles, subscriptions, slack_users, companies cascade"
             )
             cur.execute(
                 "do $$ begin create role service_role; exception when duplicate_object then null; end $$"
@@ -153,3 +153,124 @@ def test_alias_matches_foreign_company(conn):
     collect.run(conn, with_atpress, sender, pause=0)
     assert len(sender.sent) == 1
     assert sender.sent[0][1].startswith("株式会社セールスフォース・ジャパン: Salesforce Japan、新サービスを提供開始")
+
+
+SITE = "https://www.sample-kogyo.co.jp/news/"
+
+
+def site_fetcher(pages):
+    """pages: 呼ばれるたびに次のHTMLを返す。robots.txt は無い(404相当)扱い。"""
+    state = {"i": 0}
+
+    def fetch(url):
+        if url.endswith("/robots.txt"):
+            raise OSError("404")
+        if url == SITE:
+            html = pages[min(state["i"], len(pages) - 1)]
+            state["i"] += 1
+            return html.encode("utf-8")
+        return fake_fetch(url) if "prtimes" in url or "atpress" in url else b""
+
+    return fetch
+
+
+def page(*items):
+    lis = "".join(f'<li><a href="{u}">{t}</a></li>' for u, t in items)
+    return f"<html><head><meta charset='utf-8'></head><body><nav><a href='/a'>会社情報について詳しく</a></nav><ul>{lis}</ul></body></html>"
+
+
+def add_site(conn, user="U5", since="2026-11-01"):
+    with conn.cursor() as cur:
+        cur.execute("insert into slack_users (id) values (%s) on conflict do nothing", (user,))
+        cur.execute("insert into companies (name) values ('サンプル工業株式会社') returning id")
+        cid = cur.fetchone()[0]
+        cur.execute("insert into subscriptions (user_id, company_id, created_at) values (%s, %s, %s)", (user, cid, since))
+        cur.execute("insert into company_sites (company_id, url) values (%s, %s) returning id", (cid, SITE))
+        sid = cur.fetchone()[0]
+    conn.commit()
+    return sid
+
+
+def test_site_first_check_is_baseline_then_new_links_are_sent(conn):
+    add_site(conn)
+    old = ("/news/1.html", "2026.11.01 既存のお知らせその1です")
+    new = ("/news/2.html", "2026.12.10 新サービスの提供を開始しました")
+    fetch = site_fetcher([page(old), page(new, old), page(new, old)])
+    sender = FakeSender()
+
+    collect.run(conn, fetch, sender, pause=0)  # 初回: 記録だけ
+    assert sender.sent == []
+    collect.run(conn, fetch, sender, pause=0)  # 2回目: 増えた1件を送る
+    assert [t for _, t in sender.sent] == [
+        "サンプル工業株式会社: 新サービスの提供を開始しました https://www.sample-kogyo.co.jp/news/2.html"
+    ]
+    collect.run(conn, fetch, sender, pause=0)  # 3回目: 変化なし
+    assert len(sender.sent) == 1
+
+
+def test_site_redesign_is_not_flooded(conn):
+    sid = add_site(conn)
+    first = page(("/news/1.html", "既存のお知らせその1です"))
+    many = page(*[(f"/new/{i}.html", f"作り替え後のページ番号{i:03d}") for i in range(40)])
+    fetch = site_fetcher([first, many])
+    sender = FakeSender()
+    collect.run(conn, fetch, sender, pause=0)
+    collect.run(conn, fetch, sender, pause=0)
+    assert sender.sent == []
+    with conn.cursor() as cur:
+        cur.execute("select count(*) from site_links where site_id = %s", (sid,))
+        assert cur.fetchone()[0] == 41
+
+
+def test_site_errors_are_recorded(conn):
+    sid = add_site(conn)
+
+    def fetch(url):
+        if url.endswith("/robots.txt"):
+            return b"User-agent: *\nDisallow: /news/\n"
+        return site_fetcher([""])(url)
+
+    collect.run(conn, fetch, FakeSender(), pause=0)
+    with conn.cursor() as cur:
+        cur.execute("select last_error, last_checked_at is not null from company_sites where id = %s", (sid,))
+        err, checked = cur.fetchone()
+    assert "robots.txt" in err and checked
+
+
+def test_site_feed_is_discovered_and_used(conn):
+    sid = add_site(conn)
+    feed_url = "https://www.sample-kogyo.co.jp/news/rss.xml"
+    html = f'<html><head><link rel="alternate" type="application/rss+xml" href="{feed_url}"></head><body></body></html>'
+
+    def rss(*items):
+        body = "".join(f"<item><title>{t}</title><link>{u}</link></item>" for u, t in items)
+        return f"<rss version='2.0'><channel><title>news</title>{body}</channel></rss>".encode()
+
+    feeds = [rss(("https://www.sample-kogyo.co.jp/n/1", "既存")), rss(("https://www.sample-kogyo.co.jp/n/2", "新着です"), ("https://www.sample-kogyo.co.jp/n/1", "既存"))]
+    calls = {"feed": 0}
+
+    def fetch(url):
+        if url == feed_url:
+            calls["feed"] += 1
+            return feeds[min(calls["feed"] - 1, 1)] if calls["feed"] > 1 else feeds[0]
+        return site_fetcher([html])(url)
+
+    sender = FakeSender()
+    collect.run(conn, fetch, sender, pause=0)
+    with conn.cursor() as cur:
+        cur.execute("select feed_url from company_sites where id = %s", (sid,))
+        assert cur.fetchone()[0] == feed_url
+    collect.run(conn, fetch, sender, pause=0)
+    assert [t for _, t in sender.sent] == ["サンプル工業株式会社: 新着です https://www.sample-kogyo.co.jp/n/2"]
+
+
+def test_site_same_url_with_new_heading_is_sent(conn):
+    add_site(conn)
+    lib = "/ir/library/"
+    fetch = site_fetcher([page((lib, "統合報告書2025を掲載しました")), page((lib, "統合報告書2026を掲載しました"))])
+    sender = FakeSender()
+    collect.run(conn, fetch, sender, pause=0)
+    collect.run(conn, fetch, sender, pause=0)
+    assert [t for _, t in sender.sent] == [
+        "サンプル工業株式会社: 統合報告書2026を掲載しました https://www.sample-kogyo.co.jp/ir/library/"
+    ]

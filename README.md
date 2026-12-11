@@ -5,7 +5,8 @@
 
 - フェーズ1: PR TIMES の企業別RSS
 - フェーズ2: @Press の全体RSS(企業名で照合)
-- 以降: 企業公式サイト監視(設計ドキュメント参照)。Business Wire は GitHub Actions からサイトに接続できず、公開RSSも停止されているため見送り
+- フェーズ3: 企業公式サイトのニュース・IRページ(RSS があればRSS、無ければリンクの増減で判定)
+- Business Wire は GitHub Actions からサイトに接続できず、公開RSSも停止されているため見送り
 
 ## 使い方(利用者向け)
 
@@ -18,10 +19,13 @@ Slack で次のコマンドを打ちます。返信は本人にだけ見えま�
 | `/release add <PR TIMESの企業ページURL>` | 一覧に無い企業を URL で登録 |
 | `/release new 企業名` | 一覧に無い企業を企業名だけで登録(@Press などは企業名で照合) |
 | `/release alias id:12 英語名など` | 別名を追加。外資の英語表記・旧社名・ブランド名など |
+| `/release site id:12 <ニュース一覧のURL>` | 企業の公式サイトのニュース・IRページを監視に追加 |
+| `/release unsite id:12 <URL>` | 公式サイトの監視をやめる |
 | `/release remove 企業名` | 登録を解除 |
 | `/release list` | 登録中の企業を表示 |
 
 登録した時刻より後に出たリリースだけが、毎時の取得のあとに DM で届きます。
+公式サイトは、登録後の最初の取得でいまの掲載内容を記録し、それ以降に増えた記事を届けます。JavaScript で一覧を表示するサイトや、自動取得を断っているサイト(robots.txt・アクセス拒否)は監視できません。`/release list` に ⚠️ で表示されます。
 企業名は「株式会社」の有無・全角半角・中黒などの違いを吸収して照合します。同じリリースが複数の情報源に出た場合は1通だけ届きます。
 
 ## しくみ
@@ -42,7 +46,7 @@ PR TIMES RSS ──毎時──▶ GitHub Actions (picker/collect.py) ◀──�
 ### 1. Supabase
 
 1. https://supabase.com で無料プロジェクトを作る(リージョンは Tokyo)
-2. SQL Editor に `supabase/migrations/` の SQL を番号順に貼って実行(`0001_init.sql`、`0002_grant_service_role.sql`、`0003_name_matching.sql`)
+2. SQL Editor に `supabase/migrations/` の SQL を番号順に貼って実行(`0001_init.sql`、`0002_grant_service_role.sql`、`0003_name_matching.sql`、`0004_company_sites.sql`)
 3. Project Settings → Database → Connection string で **Session pooler** の URI を控える(GitHub Actions は IPv6 の直接接続に繋がらないため)。これが `DATABASE_URL`
 4. Edge Functions → Secrets に `SLACK_SIGNING_SECRET`(手順2-4 で控える Signing Secret)を登録
 5. https://supabase.com/dashboard/account/tokens でアクセストークンを発行し、GitHub Secrets の `SUPABASE_ACCESS_TOKEN` に登録。
@@ -96,4 +100,5 @@ node --experimental-strip-types --test tests/ts/logic.test.ts
 - 取得は各サイト1時間に1回まで。企業別RSSは1秒間隔で順に読む
 - 公開リポジトリは60日間コミットが無いと定期実行が止まるため、`keepalive` ワークフローが月1回コミットする
 - Supabase 無料プロジェクトは7日間アクセスが無いと一時停止するが、毎時の収集が DB に書くので止まらない
-- PR TIMES・@Press の本文は転載せず、タイトルとリンクだけを社内で共有する
+- 公式サイトは robots.txt を守り、1サイト1時間に1回だけ読む。一度に16件以上増えたらサイトの作り替えとみなして通知しない
+- PR TIMES・@Press・公式サイトの本文は転載せず、タイトルとリンクだけを社内で共有する

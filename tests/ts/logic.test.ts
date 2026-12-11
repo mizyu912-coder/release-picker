@@ -42,3 +42,11 @@ test("verifySlackSignature", async () => {
   assert.equal(await verifySlackSignature(secret, ts, sig, body, 1531420618 + 3600), false);
   assert.equal(await verifySlackSignature(secret, null, sig, body), false);
 });
+
+test("parseCommand site", () => {
+  assert.deepEqual(parseCommand("site id:12 https://example.co.jp/news/"), { action: "site", id: 12, url: "https://example.co.jp/news/" });
+  assert.deepEqual(parseCommand("site id:12 <https://example.co.jp/ir/news.html>"), { action: "site", id: 12, url: "https://example.co.jp/ir/news.html" });
+  assert.deepEqual(parseCommand("サイト ID：3 <https://example.co.jp/news|example.co.jp/news>"), { action: "site", id: 3, url: "https://example.co.jp/news" });
+  assert.deepEqual(parseCommand("unsite id:12 https://example.co.jp/news/"), { action: "unsite", id: 12, url: "https://example.co.jp/news/" });
+  assert.deepEqual(parseCommand("site https://example.co.jp/"), { action: "help" });
+});

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 JST = timezone(timedelta(hours=9))
-SOURCE_LABELS = {"prtimes": "PR TIMES", "atpress": "@Press"}
+SOURCE_LABELS = {"prtimes": "PR TIMES", "atpress": "@Press", "site": "公式サイト"}
 
 
 def format_message(company: str, title: str, url: str, source: str, published_at: datetime) -> tuple[str, list]:
