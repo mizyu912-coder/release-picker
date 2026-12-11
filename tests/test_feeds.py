@@ -63,3 +63,27 @@ def test_parse_atpress():
     assert items[1].corp == "㈱ＬＩＸＩＬ"
     assert items[1].url == "https://www.atpress.ne.jp/news/655400"
     assert items[1].published_at.isoformat() == "2026-12-02T16:00:00+09:00"
+
+
+def test_site_page_links():
+    from picker import sites
+
+    html = sites.decode_html((FIX / "site_news.html").read_bytes())
+    feeds, links = sites.parse_page(html, "https://www.sample-kogyo.co.jp/news/")
+    assert feeds == []
+    got = {l.url: l.title for l in links}
+    assert got["https://www.sample-kogyo.co.jp/news/2026/1201.html"] == "新工場の稼働開始について"
+    assert got["https://www.sample-kogyo.co.jp/news/2026/1120.html"] == "第2四半期決算説明会の資料を掲載しました"
+    assert "https://www.sample-kogyo.co.jp/ir/pdf/2026q2.pdf" in got
+    assert "https://other.example.com/x" not in got  # 他社サイト
+    assert not any("/company/" in u for u in got)  # nav の中
+    assert all(len(t) >= sites.MIN_TITLE_LEN for t in got.values())
+
+
+def test_site_feed_discovery():
+    from picker import sites
+
+    html = '<html><head><link rel="alternate" type="application/rss+xml" href="/news/rss.xml"></head><body></body></html>'
+    feeds, links = sites.parse_page(html, "https://ir.example.co.jp/news/")
+    assert feeds == ["https://ir.example.co.jp/news/rss.xml"]
+    assert links == []

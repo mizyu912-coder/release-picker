@@ -131,6 +131,30 @@ async function addAlias(id: number, alias: string): Promise<string> {
   return `🏷️ *${(company as Company).name}* に別名「${alias}」を追加しました。この表記のリリースも届くようになります。`;
 }
 
+async function addSite(userId: string, id: number, url: string): Promise<string> {
+  const { data: company } = await db.from("companies").select("id,name").eq("id", id).maybeSingle();
+  if (!company) return `id:${id} の企業は見つかりませんでした。\`/release list\` で番号を確認してください。`;
+  const { error } = await db
+    .from("company_sites")
+    .upsert({ company_id: id, url, added_by: userId }, { onConflict: "company_id,url", ignoreDuplicates: true });
+  if (error) throw error;
+  await subscribe(userId, company as Company);
+  return [
+    `🌐 *${(company as Company).name}* の公式サイト ${url} を監視に追加しました。`,
+    "次回の取得でいまの掲載内容を記録し、それ以降に増えた記事をDMでお知らせします。",
+    "ニュース一覧やIRニュースの一覧ページを指定してください(トップページだと関係ない更新も届くことがあります)。",
+  ].join("\n");
+}
+
+async function removeSite(id: number, url: string): Promise<string> {
+  const { data, error } = await db.from("company_sites").delete().eq("company_id", id).eq("url", url).select("id");
+  if (error) throw error;
+  if (!data || data.length === 0) return `id:${id} の企業に ${url} は登録されていません。\`/release list\` で確認できます。`;
+  return `🗑️ ${url} の監視をやめました。`;
+}
+
+type Site = { company_id: number; url: string; last_error: string | null };
+
 async function mySubscriptions(userId: string): Promise<Company[]> {
   const { data, error } = await db.from("subscriptions").select("companies(id,name)").eq("user_id", userId);
   if (error) throw error;
@@ -155,7 +179,19 @@ async function remove(userId: string, arg: string): Promise<string> {
 async function list(userId: string): Promise<string> {
   const mine = await mySubscriptions(userId);
   if (mine.length === 0) return "登録中の企業はありません。`/release add 企業名` で登録できます。";
-  return [`登録中の企業(${mine.length}社)`, ...mine.map((c) => `• ${c.name} (id:${c.id})`)].join("\n");
+  const { data: siteRows, error } = await db
+    .from("company_sites")
+    .select("company_id,url,last_error")
+    .in("company_id", mine.map((c) => c.id));
+  if (error) throw error;
+  const lines = [`登録中の企業(${mine.length}社)`];
+  for (const c of mine) {
+    lines.push(`• ${c.name} (id:${c.id})`);
+    for (const s of ((siteRows ?? []) as Site[]).filter((s) => s.company_id === c.id)) {
+      lines.push(`    🌐 ${s.url}${s.last_error ? `  ⚠️ ${s.last_error}` : ""}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 Deno.serve(async (req) => {
@@ -188,6 +224,10 @@ Deno.serve(async (req) => {
         return reply(await createByName(userId, cmd.arg));
       case "alias":
         return reply(await addAlias(cmd.id, cmd.alias));
+      case "site":
+        return reply(await addSite(userId, cmd.id, cmd.url));
+      case "unsite":
+        return reply(await removeSite(cmd.id, cmd.url));
       case "list":
         return reply(await list(userId));
       default:
