@@ -6,21 +6,6 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: pip install -q "psycopg[binary]"
-      - env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          python - <<'PY'
-          import os, psycopg
-          c = psycopg.connect(os.environ["DATABASE_URL"].strip())
-          q = [
-            "select left(decrypted_secret,11), length(decrypted_secret), length(btrim(decrypted_secret, E' \\t\\r\\n')), decrypted_secret ~ '[^A-Za-z0-9_]', regexp_replace(decrypted_secret, '[A-Za-z0-9_]', '', 'g') from vault.decrypted_secrets where name='github_dispatch_token'",
-            "select count(*) from vault.secrets",
-          ]
-          for s in q:
-              print("==", s)
-              try:
-                  for r in c.execute(s).fetchall(): print(r)
-              except Exception as e:
-                  print("ERR", e); c.rollback()
-          PY
+      - uses: actions/checkout@v4
+      - run: pip install -q requests
+      - run: python probe_sites.py

@@ -16,7 +16,7 @@ from typing import Callable, Protocol
 import psycopg
 import requests
 
-from . import atpress, prtimes
+from . import atpress, prtimes, sites
 from .slack import PrintClient, SlackClient, format_message
 
 log = logging.getLogger("picker")
@@ -170,6 +170,83 @@ def collect_atpress(conn, fetch: Fetch) -> int:
     return added
 
 
+def collect_sites(conn, fetch: Fetch, pause: float = FETCH_INTERVAL) -> int:
+    """登録企業の公式サイトを見て、前回から増えたリンク(RSSがあればその記事)を保存する。"""
+    robots = sites.Robots(fetch, USER_AGENT)
+    added = 0
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            select cs.id, cs.company_id, cs.url, cs.feed_url, cs.last_checked_at is null
+            from company_sites cs
+            where exists (select 1 from subscriptions s where s.company_id = cs.company_id)
+            order by cs.id
+            """
+        )
+        targets = cur.fetchall()
+        for site_id, company_id, url, feed_url, first in targets:
+            time.sleep(pause)
+            error = None
+            try:
+                links: list[sites.Link]
+                if feed_url:
+                    links = sites.links_from_feed(fetch(feed_url))
+                elif not robots.allowed(url):
+                    links, error = [], "robots.txt で自動取得が禁止されています"
+                else:
+                    feeds, links = sites.parse_page(sites.decode_html(fetch(url)), url)
+                    if first and feeds:
+                        # 初回にRSSが見つかれば以後はRSSを読む(ページの体裁変更に強い)
+                        try:
+                            feed_links = sites.links_from_feed(fetch(feeds[0]))
+                            if feed_links:
+                                feed_url, links = feeds[0], feed_links
+                                cur.execute("update company_sites set feed_url = %s where id = %s", (feed_url, site_id))
+                        except Exception:
+                            log.info("feed discovery failed: %s", feeds[0])
+                    if not links:
+                        error = "記事らしいリンクが見つかりません(JavaScriptで表示するページの可能性)"
+                added += _save_site_links(cur, site_id, company_id, links)
+            except Exception as e:
+                conn.rollback()
+                log.warning("site fetch failed: %s (%s)", url, e)
+                error = f"取得に失敗しました: {type(e).__name__}"
+            cur.execute(
+                "update company_sites set last_checked_at = now(), last_error = %s where id = %s", (error, site_id)
+            )
+            conn.commit()
+    return added
+
+
+def _save_site_links(cur, site_id: int, company_id: int, links: list[sites.Link]) -> int:
+    if not links:
+        return 0
+    cur.execute("select url from site_links where site_id = %s", (site_id,))
+    seen = {r[0] for r in cur.fetchall()}
+    new = [l for l in links if l.url not in seen]
+    # 初回(何も記録が無い)と、一度に大量に増えたとき(サイトの作り替え)は記録だけして通知しない
+    notify = bool(seen) and len(new) <= sites.MAX_NEW_PER_CHECK
+    if seen and not notify:
+        log.warning("site %s: %d new links at once; recorded without notifying", site_id, len(new))
+    added = 0
+    # 公開日時は見つけた時刻にする。IRページの日付は日単位のことが多く、
+    # 「登録より後に出た記事だけ送る」判定で当日の登録直後の記事を落とさないため
+    now = datetime.now(timezone.utc)
+    for l in new:
+        cur.execute("insert into site_links (site_id, url) values (%s, %s) on conflict do nothing", (site_id, l.url))
+        if notify:
+            cur.execute(
+                """
+                insert into articles (company_id, source, title, url, published_at)
+                values (%s, %s, %s, %s, %s)
+                on conflict (url) do nothing
+                """,
+                (company_id, sites.SOURCE, l.title, l.url, now),
+            )
+            added += cur.rowcount
+    return added
+
+
 def deliver(conn, sender: Sender) -> int:
     """まだ送っていない新着を登録者に送る。送れたものだけ送信済みにする。"""
     with conn.cursor() as cur:
@@ -234,6 +311,7 @@ def cleanup(conn) -> int:
 def run(conn, fetch: Fetch, sender: Sender, pause: float = FETCH_INTERVAL) -> dict:
     added = collect_prtimes(conn, fetch, pause)
     added += collect_atpress(conn, fetch)
+    added += collect_sites(conn, fetch, pause)
     sent = deliver(conn, sender)
     removed = cleanup(conn)
     return {"added": added, "sent": sent, "removed": removed}
