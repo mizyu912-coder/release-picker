@@ -1,6 +1,6 @@
 import sys, requests
 from picker import sites
-from picker.collect import USER_AGENT
+USER_AGENT = "release-picker/0.1 (internal notification tool; hourly)"
 URLS = [
  "https://www.kao.com/jp/newsroom/news/",
  "https://www.ajinomoto.co.jp/company/jp/presscenter/press/",
